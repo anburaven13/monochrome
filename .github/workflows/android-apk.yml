@@ -53,27 +53,84 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build Debug APK
-        working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-
-      - name: Prepare APK asset
+      - name: Prepare Release Keystore
         shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           APP_VERSION="$(node -p "require('./package.json').version")"
           SHORT_SHA="${GITHUB_SHA::7}"
-          APK_NAME="monochrome-v${APP_VERSION}-${SHORT_SHA}-debug.apk"
-          cp android/app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
-          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
-          echo "SHORT_SHA=$SHORT_SHA" >> "$GITHUB_ENV"
+          KS_PATH="/tmp/release.keystore"
+
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KEYSTORE_B64" | base64 --decode > "$KS_PATH"
+            chmod 600 "$KS_PATH"
+            KS_PASS="$KEYSTORE_PASS"
+            ALIAS="$KEY_ALIAS"
+            K_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
+            SIGNING_MODE="persistent"
+          else
+            GEN_PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -v \
+              -keystore "$KS_PATH" \
+              -storetype PKCS12 \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -alias monochrome \
+              -storepass "$GEN_PASS" \
+              -keypass "$GEN_PASS" \
+              -dname "CN=Monochrome, OU=Android, O=Personal, L=Unknown, ST=Unknown, C=US"
+            chmod 600 "$KS_PATH"
+            KS_PASS="$GEN_PASS"
+            ALIAS="monochrome"
+            K_PASS="$GEN_PASS"
+            SIGNING_MODE="ephemeral"
+          fi
+
+          {
+            echo "APP_VERSION=$APP_VERSION"
+            echo "SHORT_SHA=$SHORT_SHA"
+            echo "ANDROID_VERSION_CODE=${{ github.run_number }}"
+            echo "ANDROID_VERSION_NAME=$APP_VERSION"
+            echo "ANDROID_KEYSTORE_PATH=$KS_PATH"
+            echo "ANDROID_KEYSTORE_PASSWORD=$KS_PASS"
+            echo "ANDROID_KEY_ALIAS=$ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$K_PASS"
+            echo "SIGNING_MODE=$SIGNING_MODE"
+          } >> "$GITHUB_ENV"
+
+          echo "::add-mask::$KS_PASS"
+          echo "::add-mask::$K_PASS"
+
+      - name: Build Signed Release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Verify APK Signature & Prepare Asset
+        shell: bash
+        run: |
+          APK_SRC="android/app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --verbose "$APK_SRC"
+          APK_NAME="monochrome-v${APP_VERSION}-${SHORT_SHA}-release.apk"
+          cp "$APK_SRC" "$APK_NAME"
           echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
+      - name: Clean Up Keystore
+        if: always()
+        shell: bash
+        run: rm -f /tmp/release.keystore
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: monochrome-android-debug-apk
+          name: monochrome-android-release-apk
           path: ${{ env.APK_NAME }}
           retention-days: 30
 
@@ -87,11 +144,17 @@ jobs:
           COMMIT_BODY="$(git log -1 --pretty=%b)"
           NOTES_FILE="$(mktemp)"
           {
-            echo "Automated Android APK build for commit \`${GITHUB_SHA}\`."
+            echo "Signed Android Release APK for commit \`${GITHUB_SHA}\`."
             echo ""
             echo "### Commit"
             echo "- **SHA:** \`${GITHUB_SHA}\`"
             echo "- **Message:** ${COMMIT_SUBJECT}"
+            echo "- **Version:** \`${APP_VERSION}\` (code \`${ANDROID_VERSION_CODE}\`)"
+            if [ "$SIGNING_MODE" = "persistent" ]; then
+              echo "- **Signing:** Persistent release keystore (supports in-place updates)"
+            else
+              echo "- **Signing:** Ephemeral CI release keystore (for in-place updates across releases, add \`ANDROID_KEYSTORE_BASE64\`, \`ANDROID_KEYSTORE_PASSWORD\`, \`ANDROID_KEY_ALIAS\`, and \`ANDROID_KEY_PASSWORD\` secrets)"
+            fi
             if [ -n "$COMMIT_BODY" ]; then
               echo ""
               echo "$COMMIT_BODY"
