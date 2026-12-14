@@ -1,0 +1,397 @@
+/* Apple Liquid Glass & Spring Motion Spec (Vanilla JS + CSS) */
+/* stylelint-disable property-no-vendor-prefix */
+
+:root {
+    --lg-blur: blur(3px) saturate(1.85) brightness(1.06);
+    --lg-tint: rgb(24, 24, 32, 0.1);
+    --lg-border: rgb(255, 255, 255, 0.24);
+    --lg-shadow:
+        0 10px 32px rgb(0, 0, 0, 0.55),
+        inset 0 1px 0 rgb(255, 255, 255, 0.38),
+        inset 0 0 20px rgb(255, 255, 255, 0.07);
+    --lg-strong-blur: blur(14px) saturate(1.9) brightness(1.06);
+    --lg-strong-tint: rgb(16, 18, 26, 0.42);
+    --lg-strong-shadow:
+        0 18px 48px rgb(0, 0, 0, 0.55),
+        inset 0 1px 0 rgb(255, 255, 255, 0.38),
+        inset 0 0 22px rgb(255, 255, 255, 0.07);
+    --rim-start: rgb(255, 255, 255, 0.58);
+    --rim-mid: rgb(255, 255, 255, 0.14);
+    --rim-end: rgb(255, 255, 255, 0.36);
+    --liquid-drop-bg: rgb(255, 255, 255, 0.12);
+    --liquid-drop-border: rgb(255, 255, 255, 0.45);
+    --ambient-glow-1: rgb(99, 102, 241, 0.14);
+    --ambient-glow-2: rgb(56, 189, 248, 0.11);
+}
+
+:root[data-theme='white'],
+:root[data-theme='latte'],
+:root[data-color-scheme='light'] {
+    --lg-blur: blur(3px) saturate(1.85) brightness(0.97);
+    --lg-tint: rgb(205, 216, 232, 0.24);
+    --lg-border: rgb(15, 23, 42, 0.3);
+    --lg-shadow:
+        0 10px 32px rgb(15, 23, 42, 0.18),
+        inset 0 1px 0 rgb(255, 255, 255, 0.85),
+        inset 0 0 20px rgb(15, 23, 42, 0.07);
+    --lg-strong-blur: blur(14px) saturate(1.9) brightness(0.97);
+    --lg-strong-tint: rgb(225, 232, 242, 0.56);
+    --lg-strong-shadow:
+        0 18px 48px rgb(15, 23, 42, 0.2),
+        inset 0 1px 0 rgb(255, 255, 255, 0.88),
+        inset 0 0 22px rgb(15, 23, 42, 0.08);
+    --rim-start: rgb(15, 23, 42, 0.38);
+    --rim-mid: rgb(15, 23, 42, 0.12);
+    --rim-end: rgb(255, 255, 255, 0.9);
+    --liquid-drop-bg: rgb(255, 255, 255, 0.55);
+    --liquid-drop-border: rgb(15, 23, 42, 0.25);
+    --ambient-glow-1: rgb(59, 130, 246, 0.1);
+    --ambient-glow-2: rgb(148, 163, 184, 0.14);
+}
+
+/* Keep .fixed / .sticky positioning intact */
+:where(.glass, .glass-strong):not(.fixed, .sticky) {
+    position: relative;
+}
+
+.glass {
+    background: var(--lg-tint);
+    -webkit-backdrop-filter: var(--lg-blur);
+    backdrop-filter: var(--lg-blur);
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-shadow);
+}
+
+.glass-strong {
+    background: var(--lg-strong-tint);
+    -webkit-backdrop-filter: var(--lg-strong-blur);
+    backdrop-filter: var(--lg-strong-blur);
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-strong-shadow);
+}
+
+/* 1px 135deg Specular Rim */
+:where(.glass, .glass-strong, .now-playing-bar, .modal-content, .side-panel[data-view='lyrics'], .side-panel[data-view='queue'])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 1;
+    background: linear-gradient(135deg, var(--rim-start) 0%, var(--rim-mid) 45%, var(--rim-end) 100%);
+    -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+}
+
+/* Layout & overflow-x clip on shell */
+.app-container,
+.main-content {
+    overflow-x: clip;
+}
+
+/* Static ambient radial-gradient glow (never animate large blur orbs on mobile) */
+.ambient-glass-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background:
+        radial-gradient(60% 45% at 15% 10%, var(--ambient-glow-1), transparent 70%),
+        radial-gradient(55% 45% at 88% 85%, var(--ambient-glow-2), transparent 72%);
+}
+
+/* Floating glass surfaces */
+.now-playing-bar,
+:root[data-theme='white'] .now-playing-bar {
+    background: var(--lg-tint) !important;
+    -webkit-backdrop-filter: var(--lg-blur);
+    backdrop-filter: var(--lg-blur);
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-shadow) !important;
+}
+
+.now-playing-bar > * {
+    position: relative;
+    z-index: 2;
+}
+
+.search-bar input,
+.track-list-search-input {
+    background-color: var(--lg-tint);
+    -webkit-backdrop-filter: var(--lg-blur);
+    backdrop-filter: var(--lg-blur);
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-shadow);
+    border-radius: 9999px;
+}
+
+.hamburger-menu,
+#header-account-btn,
+.nav-btn,
+#sleep-timer-btn.active,
+#sleep-timer-btn-desktop.active,
+.home-tab.active {
+    background: var(--lg-tint);
+    -webkit-backdrop-filter: var(--lg-blur);
+    backdrop-filter: var(--lg-blur);
+    border: 1px solid var(--lg-border);
+    box-shadow: var(--lg-shadow);
+}
+
+.home-header-tabs {
+    border-bottom: none;
+    gap: 0.5rem;
+    padding: 4px 2px;
+}
+
+.home-tab {
+    border-bottom: none;
+    border-radius: 9999px;
+    padding: 0.5rem 1rem;
+    font-size: 0.95rem;
+}
+
+/* Heavy overlay sheets */
+.modal-content,
+.side-panel[data-view='lyrics'],
+.side-panel[data-view='queue'],
+#queue-modal,
+#header-account-dropdown,
+#context-menu,
+#sort-menu,
+#download-choice-menu,
+#export-playlist-menu,
+.command-palette {
+    background: var(--lg-strong-tint) !important;
+    -webkit-backdrop-filter: var(--lg-strong-blur);
+    backdrop-filter: var(--lg-strong-blur);
+    border: 1px solid var(--lg-border) !important;
+    box-shadow: var(--lg-strong-shadow) !important;
+}
+
+.modal-content > *,
+.side-panel > * {
+    position: relative;
+    z-index: 2;
+}
+
+/* Tap feedback on interactive icons/buttons */
+.dock-item,
+.sidebar-nav .nav-item a,
+.home-tab,
+.nav-btn,
+.hamburger-menu,
+.now-playing-bar button {
+    transition: transform 120ms ease, color 160ms ease, background-color 160ms ease;
+}
+
+.dock-item:active,
+.sidebar-nav .nav-item a:active,
+.home-tab:active,
+.nav-btn:active,
+.hamburger-menu:active,
+.now-playing-bar button:active {
+    transform: scale(0.94);
+}
+
+/* Mobile Bottom Dock */
+.mobile-bottom-dock {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    html,
+    body {
+        overflow-x: clip;
+    }
+
+    .main-header {
+        position: sticky;
+        top: max(8px, env(safe-area-inset-top));
+        z-index: 1200;
+        padding: 0.45rem 0.6rem;
+        border-radius: 9999px;
+        background: var(--lg-tint);
+        -webkit-backdrop-filter: var(--lg-blur);
+        backdrop-filter: var(--lg-blur);
+        border: 1px solid var(--lg-border);
+        box-shadow: var(--lg-shadow);
+    }
+
+    .main-header .search-bar input {
+        background: transparent;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        border: none;
+        box-shadow: none;
+        padding-top: 0.45rem;
+        padding-bottom: 0.45rem;
+    }
+
+    .main-content {
+        padding-bottom: calc(176px + env(safe-area-inset-bottom)) !important;
+    }
+
+    .mobile-bottom-dock {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        margin: 0 auto;
+        max-width: 480px;
+        height: 62px;
+        padding: 0 6px;
+        border-radius: 9999px;
+        z-index: 2110;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        transform: translateY(0);
+        opacity: 1;
+        transition:
+            transform 360ms cubic-bezier(0.22, 1.25, 0.36, 1),
+            opacity 220ms ease;
+    }
+
+    .mobile-bottom-dock.dock--hidden {
+        transform: translateY(96px);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .liquid-drop {
+        position: absolute;
+        top: 8px;
+        bottom: 8px;
+        left: 0;
+        width: 0;
+        border-radius: 9999px;
+        pointer-events: none;
+        z-index: 1;
+        background: var(--liquid-drop-bg);
+        border: 1px solid var(--liquid-drop-border);
+        box-shadow: 0 2px 10px rgb(0, 0, 0, 0.12);
+        transition:
+            transform 420ms cubic-bezier(0.34, 1.38, 0.64, 1),
+            width 420ms cubic-bezier(0.34, 1.38, 0.64, 1);
+    }
+
+    .liquid-drop.liquid-drop--spring {
+        transition: none;
+    }
+
+    .dock-item {
+        position: relative;
+        z-index: 2;
+        flex: 1 1 0;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        border-radius: 9999px;
+        color: var(--muted-foreground);
+        text-decoration: none;
+        font-size: 0.66rem;
+        font-weight: 500;
+        line-height: 1.1;
+        user-select: none;
+    }
+
+    .dock-item svg {
+        width: 19px;
+        height: 19px;
+        flex-shrink: 0;
+    }
+
+    .dock-item span {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        max-width: 100%;
+        padding: 0 4px;
+    }
+
+    .dock-item.active {
+        color: var(--foreground);
+        font-weight: 600;
+    }
+
+    .now-playing-bar {
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 72px) !important;
+        transition: bottom 360ms cubic-bezier(0.22, 1.25, 0.36, 1);
+    }
+
+    body.dock-is-hidden .now-playing-bar {
+        bottom: max(10px, env(safe-area-inset-bottom)) !important;
+    }
+
+    /* Bottom sheet modal transitions on mobile */
+    .modal {
+        align-items: flex-end;
+        padding: 0;
+        background: rgb(0, 0, 0, 0.45);
+        -webkit-backdrop-filter: blur(4px);
+        backdrop-filter: blur(4px);
+    }
+
+    .modal-content {
+        width: 100%;
+        max-width: 100%;
+        max-height: 88dvh;
+        border-radius: 22px 22px 0 0;
+        padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+        transform: translateY(100%);
+        transition: transform 340ms cubic-bezier(0.22, 1.2, 0.36, 1);
+    }
+
+    .modal.active .modal-content {
+        transform: translateY(0);
+        transition: transform 340ms cubic-bezier(0.22, 1.2, 0.36, 1);
+
+        @starting-style {
+            transform: translateY(100%);
+        }
+    }
+}
+
+/* Fast non-blocking route view enter transition (160ms) */
+.page.active.page--entering {
+    animation: lg-view-enter 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lg-view-enter {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mobile-bottom-dock,
+    .liquid-drop,
+    .now-playing-bar,
+    .modal-content,
+    .modal.active .modal-content,
+    .dock-item {
+        transition: none !important;
+    }
+
+    .page.active.page--entering {
+        animation: none !important;
+    }
+}

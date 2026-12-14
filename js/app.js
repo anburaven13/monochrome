@@ -38,6 +38,7 @@ import { openEditProfile } from './profile.js';
 import { ThemeStore } from './themeStore.js';
 import './commandPalette.js';
 import { initModals } from './modal.js';
+import { initLiquidGlass } from './liquid-glass.js';
 import { initTracker } from './tracker.js';
 import { initAnalytics } from './analytics.js';
 import { parseJSPF, parseXSPF, parseXML, parseM3U, parseDynamicCSV, importToLibrary } from './playlist-importer.js';
@@ -388,6 +389,7 @@ async function uploadCoverImage(file) {
 
 document.addEventListener('DOMContentLoaded', async () => {
     initModals();
+    initLiquidGlass();
     void initOffline();
     if (offlineSupported) {
         let offlineTimer = null;

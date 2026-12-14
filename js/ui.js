@@ -2502,8 +2502,20 @@ export class UIRenderer {
         const previousPage = this.currentPage;
         this.currentPage = pageId;
         document.querySelectorAll('.page').forEach((page) => {
-            page.classList.toggle('active', page.id === `page-${pageId}`);
+            const isTarget = page.id === `page-${pageId}`;
+            page.classList.toggle('active', isTarget);
+            page.classList.remove('page--entering');
+            if (isTarget && previousPage !== pageId) {
+                void page.offsetWidth;
+                page.classList.add('page--entering');
+            }
         });
+
+        window.dispatchEvent(
+            new CustomEvent('monochrome:route-changed', {
+                detail: { pageId, path: window.location.pathname },
+            })
+        );
 
         document.querySelectorAll('.sidebar-nav a').forEach((link) => {
             link.classList.toggle(
