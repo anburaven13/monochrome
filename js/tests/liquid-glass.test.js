@@ -1,7 +1,33 @@
-import { describe, expect, test } from 'vitest';
-import { SpringValue, parseRgbLuminance, resolveActiveDockHref } from '../liquid-glass.js';
+import { beforeEach, describe, expect, test } from 'vitest';
+import {
+    SpringValue,
+    isLiquidGlassEnabled,
+    parseRgbLuminance,
+    resolveActiveDockHref,
+    setLiquidGlassEnabled,
+} from '../liquid-glass.js';
 
 describe('liquid-glass.js', () => {
+    beforeEach(() => {
+        const store = new Map();
+        globalThis.localStorage = {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => store.set(k, String(v)),
+            removeItem: (k) => store.delete(k),
+            clear: () => store.clear(),
+        };
+    });
+
+    describe('toggle persistence', () => {
+        test('defaults to false (default Monochrome UI) and toggles cleanly', () => {
+            expect(isLiquidGlassEnabled()).toBe(false);
+            setLiquidGlassEnabled(true);
+            expect(isLiquidGlassEnabled()).toBe(true);
+            setLiquidGlassEnabled(false);
+            expect(isLiquidGlassEnabled()).toBe(false);
+        });
+    });
+
     describe('resolveActiveDockHref', () => {
         test('maps root and home paths to /', () => {
             expect(resolveActiveDockHref('/')).toBe('/');

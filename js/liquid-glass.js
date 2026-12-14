@@ -1,5 +1,6 @@
 import { closeModal, topModal } from './modal.js';
 
+const LIQUID_GLASS_STORAGE_KEY = 'liquid-glass-ui';
 const SPRING_STIFFNESS = 400;
 const SPRING_DAMPING = 25;
 const ROUTE_SCROLL_IGNORE_MS = 600;
@@ -11,6 +12,33 @@ const DOCK_ROUTE_MAP = [
     { prefix: '/unreleased', href: '/unreleased' },
     { prefix: '/settings', href: '/settings' },
 ];
+
+export function isLiquidGlassEnabled() {
+    try {
+        return localStorage.getItem(LIQUID_GLASS_STORAGE_KEY) === 'true';
+    } catch {
+        return false;
+    }
+}
+
+let refreshLiquidGlassHook = null;
+
+export function setLiquidGlassEnabled(enabled) {
+    const next = Boolean(enabled);
+    try {
+        localStorage.setItem(LIQUID_GLASS_STORAGE_KEY, next ? 'true' : 'false');
+    } catch {
+        // ignore storage errors
+    }
+    if (typeof document !== 'undefined') {
+        document.documentElement.classList.toggle('liquid-glass-enabled', next);
+        if (!next) {
+            document.body?.classList.remove('dock-is-hidden');
+            document.getElementById('mobile-bottom-dock')?.classList.remove('dock--hidden');
+        }
+    }
+    refreshLiquidGlassHook?.(next);
+}
 
 export function parseRgbLuminance(colorStr) {
     const match = String(colorStr || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
@@ -93,7 +121,9 @@ export class SpringValue {
 export function initLiquidGlass() {
     if (typeof window === 'undefined' || typeof document === 'undefined') return;
 
+    document.documentElement.classList.toggle('liquid-glass-enabled', isLiquidGlassEnabled());
     syncColorSchemeAttribute();
+
     const themeObserver = new MutationObserver(() => syncColorSchemeAttribute());
     themeObserver.observe(document.documentElement, {
         attributes: true,
@@ -140,7 +170,7 @@ export function initLiquidGlass() {
     };
 
     const updateLiquidDrop = (immediate = false) => {
-        if (!dock || !drop) return;
+        if (!isLiquidGlassEnabled() || !dock || !drop) return;
         const activeHref = resolveActiveDockHref(window.location.pathname);
         let activeItem = null;
         for (const item of dockItems) {
@@ -189,14 +219,14 @@ export function initLiquidGlass() {
     let lastScrollY = 0;
 
     const applyDockVisibility = () => {
-        if (!dock) return;
+        if (!dock || !isLiquidGlassEnabled()) return;
         const hidden = isScrollHidden || isKeyboardHidden;
         dock.classList.toggle('dock--hidden', hidden);
         document.body.classList.toggle('dock-is-hidden', hidden);
     };
 
     const handleScroll = (rawY) => {
-        if (!dock) return;
+        if (!dock || !isLiquidGlassEnabled()) return;
         const now = performance.now();
         const y = Math.max(0, rawY);
         if (now - routeChangedAt < ROUTE_SCROLL_IGNORE_MS) {
@@ -224,15 +254,16 @@ export function initLiquidGlass() {
     const mainContent = document.querySelector('.main-content');
     mainContent?.addEventListener('scroll', () => handleScroll(mainContent.scrollTop), { passive: true });
 
-    // Software keyboard detection via visualViewport, falling back to focusin/focusout only if unavailable
     if (window.visualViewport) {
         let initialViewportHeight = window.visualViewport.height;
         const onViewportResize = () => {
+            if (!isLiquidGlassEnabled()) return;
             const currentHeight = window.visualViewport.height;
             if (currentHeight > initialViewportHeight) {
                 initialViewportHeight = currentHeight;
             }
-            const keyboardOpen = initialViewportHeight > 0 && currentHeight / initialViewportHeight < KEYBOARD_VIEWPORT_RATIO;
+            const keyboardOpen =
+                initialViewportHeight > 0 && currentHeight / initialViewportHeight < KEYBOARD_VIEWPORT_RATIO;
             if (keyboardOpen !== isKeyboardHidden) {
                 isKeyboardHidden = keyboardOpen;
                 applyDockVisibility();
@@ -249,16 +280,17 @@ export function initLiquidGlass() {
         });
     } else {
         const isTextInput = (el) =>
-            el instanceof HTMLElement &&
-            (el.matches('input, textarea, select') || el.isContentEditable);
+            el instanceof HTMLElement && (el.matches('input, textarea, select') || el.isContentEditable);
 
         document.addEventListener('focusin', (e) => {
+            if (!isLiquidGlassEnabled()) return;
             if (isTextInput(e.target)) {
                 isKeyboardHidden = true;
                 applyDockVisibility();
             }
         });
         document.addEventListener('focusout', () => {
+            if (!isLiquidGlassEnabled()) return;
             setTimeout(() => {
                 if (!isTextInput(document.activeElement)) {
                     isKeyboardHidden = false;
@@ -269,6 +301,7 @@ export function initLiquidGlass() {
     }
 
     const onRouteChanged = () => {
+        if (!isLiquidGlassEnabled()) return;
         routeChangedAt = performance.now();
         lastScrollY = Math.max(0, window.scrollY);
         isScrollHidden = false;
@@ -285,8 +318,8 @@ export function initLiquidGlass() {
         requestAnimationFrame(() => onRouteChanged());
     });
 
-    // Backdrop click on modals outside .modal-content (sheet dismiss)
     document.addEventListener('click', (e) => {
+        if (!isLiquidGlassEnabled()) return;
         const target = e.target;
         if (!(target instanceof HTMLElement)) return;
         if (target.classList.contains('modal') && target.classList.contains('active')) {
@@ -294,7 +327,6 @@ export function initLiquidGlass() {
         }
     });
 
-    // Re-measure liquid-drop on resize
     let resizeTimer = 0;
     window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
@@ -306,5 +338,16 @@ export function initLiquidGlass() {
         ro.observe(dock);
     }
 
-    requestAnimationFrame(() => updateLiquidDrop(true));
+    refreshLiquidGlassHook = (enabled) => {
+        hasInitializedDrop = false;
+        isScrollHidden = false;
+        isKeyboardHidden = false;
+        if (enabled) {
+            requestAnimationFrame(() => updateLiquidDrop(true));
+        }
+    };
+
+    if (isLiquidGlassEnabled()) {
+        requestAnimationFrame(() => updateLiquidDrop(true));
+    }
 }

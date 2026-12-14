@@ -148,6 +148,9 @@
                             : theme;
 
                     document.documentElement.setAttribute('data-theme', resolved);
+                    if (localStorage.getItem('liquid-glass-ui') === 'true') {
+                        document.documentElement.classList.add('liquid-glass-enabled');
+                    }
 
                     if (theme === 'custom') {
                         if (css) {
@@ -2989,6 +2992,18 @@
                                         <span class="description">Browse and apply themes made by the community</span>
                                     </div>
                                     <button id="open-theme-store-btn" class="btn-secondary">Open Theme Store</button>
+                                </div>
+                                <div class="setting-item">
+                                    <div class="info">
+                                        <span class="label">Liquid Glass UI</span>
+                                        <span class="description">
+                                            Enable translucent glass surfaces, mobile bottom dock, and spring motion
+                                        </span>
+                                    </div>
+                                    <label class="toggle-switch">
+                                        <input type="checkbox" id="liquid-glass-toggle" />
+                                        <span class="slider"></span>
+                                    </label>
                                 </div>
                             </div>
 

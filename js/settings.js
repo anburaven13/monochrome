@@ -1,4 +1,5 @@
 //js/settings
+import { isLiquidGlassEnabled, setLiquidGlassEnabled } from './liquid-glass.js';
 import {
     themeManager,
     lastFMStorage,
@@ -933,6 +934,14 @@ export async function initializeSettings(scrobbler, player, api, ui) {
     }
 
     // Theme picker
+    const liquidGlassToggle = document.getElementById('liquid-glass-toggle');
+    if (liquidGlassToggle) {
+        liquidGlassToggle.checked = isLiquidGlassEnabled();
+        liquidGlassToggle.addEventListener('change', (e) => {
+            setLiquidGlassEnabled(e.target.checked);
+        });
+    }
+
     const themePicker = document.getElementById('theme-picker');
     const currentTheme = themeManager.getTheme();
 
