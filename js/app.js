@@ -42,6 +42,7 @@ import { initLiquidGlass } from './liquid-glass.js';
 import { initTracker } from './tracker.js';
 import { initAnalytics } from './analytics.js';
 import { parseJSPF, parseXSPF, parseXML, parseM3U, parseDynamicCSV, importToLibrary } from './playlist-importer.js';
+import { importYtmPlaylist } from './ytm-importer.js';
 import { generateFullCSV, generateFullJSON } from './playlist-generator.js';
 import { modernSettings } from './ModernSettings.js';
 import {
@@ -831,6 +832,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             // Show/hide panels
             document.getElementById('csv-import-panel').style.display = importType === 'csv' ? 'block' : 'none';
+            const ytmPanel = document.getElementById('ytm-import-panel');
+            if (ytmPanel) ytmPanel.style.display = importType === 'ytm' ? 'block' : 'none';
             document.getElementById('jspf-import-panel').style.display = importType === 'jspf' ? 'block' : 'none';
             document.getElementById('xspf-import-panel').style.display = importType === 'xspf' ? 'block' : 'none';
             document.getElementById('xml-import-panel').style.display = importType === 'xml' ? 'block' : 'none';
@@ -839,6 +842,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             // Clear all file inputs except the active one (setting a file input's
             // value to a non-empty string throws InvalidStateError)
             if (importType !== 'csv') document.getElementById('csv-file-input').value = '';
+            const ytmUrlInput = document.getElementById('ytm-playlist-url-input');
+            if (importType !== 'ytm' && ytmUrlInput) ytmUrlInput.value = '';
             if (importType !== 'jspf') document.getElementById('jspf-file-input').value = '';
             if (importType !== 'xspf') document.getElementById('xspf-file-input').value = '';
             if (importType !== 'xml') document.getElementById('xml-file-input').value = '';
@@ -1298,6 +1303,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             modal.dataset.editingId = '';
             document.getElementById('import-section').style.display = 'block';
             document.getElementById('csv-file-input').value = '';
+            const ytmUrlReset = document.getElementById('ytm-playlist-url-input');
+            if (ytmUrlReset) ytmUrlReset.value = '';
             document.getElementById('jspf-file-input').value = '';
             document.getElementById('xspf-file-input').value = '';
             document.getElementById('xml-file-input').value = '';
@@ -1308,6 +1315,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                 tab.classList.toggle('active', tab.dataset.importType === 'csv');
             });
             document.getElementById('csv-import-panel').style.display = 'block';
+            const ytmPanelReset = document.getElementById('ytm-import-panel');
+            if (ytmPanelReset) ytmPanelReset.style.display = 'none';
             document.getElementById('jspf-import-panel').style.display = 'none';
             document.getElementById('xspf-import-panel').style.display = 'none';
             document.getElementById('xml-import-panel').style.display = 'none';
@@ -1395,8 +1404,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             let description = document.getElementById('playlist-description-input').value.trim();
             const isPublic = document.getElementById('playlist-public-toggle')?.checked;
             const isStrictAlbumMatch = document.getElementById('strict-album-match-toggle')?.checked;
+            const ytmUrlInput = document.getElementById('ytm-playlist-url-input');
+            const ytmUrl = ytmUrlInput?.value.trim() || '';
+            const modalElForSave = document.getElementById('playlist-modal');
+            const isCreatingWithYtm = !modalElForSave?.dataset.editingId && !!ytmUrl;
 
-            if (name) {
+            if (name || isCreatingWithYtm) {
                 const modal = document.getElementById('playlist-modal');
                 const editingId = modal.dataset.editingId;
 
@@ -1823,6 +1836,69 @@ document.addEventListener('DOMContentLoaded', async () => {
                         } catch (error) {
                             console.error('Failed to parse M3U!', error);
                             alert('Failed to parse M3U file! ' + error.message);
+                            progressElement.style.display = 'none';
+                            return;
+                        } finally {
+                            setTimeout(() => {
+                                progressElement.style.display = 'none';
+                            }, 1000);
+                        }
+                    } else if (ytmUrl) {
+                        const {
+                            progressElement,
+                            progressFill,
+                            progressCurrent,
+                            progressTotal,
+                            currentTrackElement,
+                            currentArtistElement,
+                        } = setupProgressElements();
+
+                        try {
+                            progressElement.style.display = 'block';
+                            progressFill.style.width = '0%';
+                            progressCurrent.textContent = '0';
+                            progressTotal.textContent = '?';
+                            currentTrackElement.textContent = 'Fetching YouTube Music playlist...';
+                            if (currentArtistElement) currentArtistElement.textContent = '';
+
+                            const result = await importYtmPlaylist(
+                                ytmUrl,
+                                MusicAPI.instance,
+                                (progress) => {
+                                    const percentage =
+                                        progress.total > 0 ? (progress.current / progress.total) * 100 : 0;
+                                    progressFill.style.width = `${Math.min(percentage, 100)}%`;
+                                    progressCurrent.textContent = progress.current.toString();
+                                    progressTotal.textContent = progress.total.toString();
+                                    currentTrackElement.textContent = progress.currentTrack;
+                                    if (currentArtistElement)
+                                        currentArtistElement.textContent = progress.currentArtist || '';
+                                },
+                                importOptions
+                            );
+
+                            tracks = result.tracks;
+                            const missingTracks = result.missingTracks;
+
+                            if (!name && result.title) name = result.title;
+                            if (!name) name = 'YouTube Music Playlist';
+                            if (!description && result.description) description = result.description;
+                            if (!cover && result.cover) cover = result.cover;
+
+                            if (tracks.length === 0) {
+                                alert('No matching tracks found in Monochrome for this YouTube Music playlist.');
+                                progressElement.style.display = 'none';
+                                return;
+                            }
+
+                            if (missingTracks.length > 0) {
+                                setTimeout(() => {
+                                    showMissingTracksNotification(missingTracks, name);
+                                }, 500);
+                            }
+                        } catch (error) {
+                            console.error('Failed to import YouTube Music playlist:', error);
+                            alert('Failed to import YouTube Music playlist: ' + error.message);
                             progressElement.style.display = 'none';
                             return;
                         } finally {

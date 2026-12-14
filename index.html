@@ -520,12 +520,13 @@
                     <details id="import-section" class="pl-import" style="display: none">
                         <summary>
                             <use svg="!lucide/file-up.svg" size="16" />
-                            <span>Import tracks from a file</span>
+                            <span>Import tracks (File or YouTube Music)</span>
                             <use svg="!lucide/chevron-down.svg" size="16" class="pl-chevron" />
                         </summary>
                         <div class="pl-import-inner">
                             <div class="import-tabs" role="tablist">
                                 <button type="button" class="import-tab active" data-import-type="csv">CSV</button>
+                                <button type="button" class="import-tab" data-import-type="ytm">YouTube Music</button>
                                 <button type="button" class="import-tab" data-import-type="jspf">JSPF</button>
                                 <button type="button" class="import-tab" data-import-type="xspf">XSPF</button>
                                 <button type="button" class="import-tab" data-import-type="xml">XML</button>
@@ -565,6 +566,20 @@
                                         <span class="slider"></span>
                                     </label>
                                 </div>
+                            </div>
+
+                            <div id="ytm-import-panel" class="import-panel" style="display: none">
+                                <input
+                                    type="url"
+                                    id="ytm-playlist-url-input"
+                                    class="template-input"
+                                    placeholder="https://music.youtube.com/playlist?list=..."
+                                    autocomplete="off"
+                                />
+                                <p class="pl-hint">
+                                    Paste any Public or Unlisted YouTube Music playlist URL (no login needed). Leave the
+                                    playlist name blank to auto-fill from YouTube Music.
+                                </p>
                             </div>
 
                             <div id="jspf-import-panel" class="import-panel" style="display: none">
